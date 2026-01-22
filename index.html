@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kormo Sathi - Input Tracking System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #0f172a; --accent: #0088cc; --success: #059669; --bg: #f1f5f9; --card-bg: white; --text: #1e293b; }
+        .dark-mode { --primary: #1e293b; --accent: #38bdf8; --success: #10b981; --bg: #0f172a; --card-bg: #1e293b; --text: #f1f5f9; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; transition: 0.3s; }
+        .container { max-width: 1200px; margin: 10px auto; background: var(--card-bg); padding: 15px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); flex: 1; width: 95%; box-sizing: border-box; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; flex-wrap: wrap; gap: 10px; }
+        .logo { font-size: 22px; font-weight: 800; color: var(--primary); }
+        .logo span { color: var(--accent); }
+        .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+        .card { background: var(--primary); color: white; padding: 12px; border-radius: 10px; text-align: center; }
+        .card h2 { margin: 5px 0 0 0; font-size: 20px; }
+        .card.alt { background: var(--success); }
+        .chart-area { margin-bottom: 20px; background: var(--card-bg); border: 1px solid #ddd; border-radius: 10px; padding: 10px; }
+        .style-summary-area { background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px; }
+        .summary-title { font-weight: bold; font-size: 14px; margin-bottom: 10px; color: var(--primary); display: flex; align-items: center; gap: 5px; }
+        .style-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .style-item { background: white; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; color: #334155; }
+        .style-item span { color: var(--success); font-weight: 800; }
+        .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; background: var(--card-bg); padding: 15px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 20px; }
+        input { padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; width: 100%; box-sizing: border-box; background: var(--card-bg); color: var(--text); }
+        #imgPreview { width: 80px; height: 50px; object-fit: cover; border-radius: 5px; display: none; margin-top: 5px; border: 1px solid #ddd; }
+        .size-entry-area { background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px dashed #cbd5e1; grid-column: 1 / -1; }
+        .size-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .size-row input { flex: 1; min-width: 100px; } 
+        .btn { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 5px; justify-content: center; width: 100%; }
+        .btn-add { background: var(--primary); color: white; flex-basis: 100%; } 
+        .btn-save { background: var(--success); color: white; font-size: 16px; margin-top: 5px; }
+        .size-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .chip { background: #e2e8f0; padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; display: flex; gap: 8px; align-items: center; color: #000; }
+        .search-bar { width: 100%; padding: 12px; border: 2px solid #cbd5e1; border-radius: 8px; margin-bottom: 15px; box-sizing: border-box; background: var(--card-bg); color: var(--text); }
+        .table-container { overflow-x: auto; border-radius: 8px; border: 1px solid #e2e8f0; }
+        table { width: 100%; border-collapse: collapse; min-width: 900px; background: var(--card-bg); }
+        th { background: #f8fafc; padding: 10px; text-align: left; color: #475569; font-size: 12px; }
+        td { padding: 10px; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+        .pagination { display: flex; justify-content: center; gap: 5px; margin-top: 20px; padding: 10px; flex-wrap: wrap; }
+        .page-btn { padding: 8px 12px; border: 1px solid #cbd5e1; background: white; cursor: pointer; border-radius: 6px; font-weight: 600; color: var(--primary); }
+        .page-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+        footer { background: var(--card-bg); border-top: 1px solid #e2e8f0; padding: 25px 15px; margin-top: 30px; text-align: center; width: 100%; box-sizing: border-box; }
+        .footer-links { display: flex; justify-content: center; gap: 20px; margin-bottom: 15px; flex-wrap: wrap; }
+        .footer-links a { text-decoration: none; color: #64748b; font-size: 14px; font-weight: 500; cursor: pointer; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+        .modal-content { background: white; margin: 5% auto; padding: 30px; border-radius: 12px; width: 85%; max-width: 600px; position: relative; text-align: left; color: #000; line-height: 1.8; }
+        .close-btn { position: absolute; right: 15px; top: 10px; font-size: 24px; cursor: pointer; color: red; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="logo">KORMO <span>SATHI</span></div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button onclick="toggleDarkMode()" class="btn" style="background:#64748b; color:white; width:auto; padding:5px 10px;">🌙</button>
+            <button onclick="exportBackup()" class="btn" style="background:#f59e0b; color:white; width:auto; padding:5px 10px;">💾 Backup</button>
+            <button onclick="document.getElementById('importFile').click()" class="btn" style="background:#10b981; color:white; width:auto; padding:5px 10px;">📂 Restore</button>
+            <input type="file" id="importFile" onchange="importBackup(this)" style="display:none">
+            <button onclick="exportToExcel()" class="btn" style="background:#2563eb; color:white; width:auto; padding:5px 10px;">📊 Excel</button>
+        </div>
+    </header>
+
+    <div class="dashboard">
+        <div class="card">আজকের ইনপুট: <h2 id="todayQty">0</h2></div>
+        <div class="card alt">সর্বমোট ইনপুট: <h2 id="totalQtySum">0</h2></div>
+        <div class="card" style="background:#0088cc">মোট স্টাইল: <h2 id="styleCountDisplay">0</h2></div>
+    </div>
+
+    <div class="chart-area"><canvas id="prodChart" style="max-height: 200px;"></canvas></div>
+
+    <div class="style-summary-area">
+        <div class="summary-title">📊 স্টাইল ভিত্তিক ইনপুট হিসাব:</div>
+        <div id="styleSummaryGrid" class="style-grid"></div>
+    </div>
+
+    <div class="input-grid">
+        <input type="date" id="date">
+        <input type="text" id="buyer" placeholder="বায়ার নাম" list="buyerData">
+        <input type="text" id="style" placeholder="স্টাইল নম্বর" list="styleData">
+        <input type="text" id="cuttingNo" placeholder="কাটিং নম্বর">
+        <input type="text" id="color" placeholder="কালার">
+        <input type="text" id="lkl" placeholder="LKL নম্বর">
+        <input type="text" id="line" placeholder="লাইন নম্বর" list="lineData">
+        <div>
+            <input type="file" id="challan" accept="image/*" onchange="previewImage(this)">
+            <img id="imgPreview">
+        </div>
+        <datalist id="buyerData"></datalist><datalist id="styleData"></datalist><datalist id="lineData"></datalist>
+        <div class="size-entry-area">
+            <div class="size-row">
+                <input type="text" id="tempSize" placeholder="সাইজ">
+                <input type="number" id="tempQty" placeholder="পরিমাণ">
+                <button class="btn btn-add" onclick="addSizeToList()">+ যোগ করুন</button>
+            </div>
+            <div id="sizeChips" class="size-chips"></div>
+        </div>
+        <button class="btn btn-save" id="saveBtn" onclick="saveAndSend()">সেভ এবং টেলিগ্রামে পাঠান</button>
+    </div>
+
+    <input type="text" id="search" class="search-bar" placeholder="🔍 বায়ার, স্টাইল, কাটিং বা কালার দিয়ে সার্চ..." onkeyup="filterData()">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>তারিখ</th><th>বায়ার ও স্টাইল</th><th>কাটিং ও কালার</th><th>লাইন</th><th>ব্রেকডাউন</th><th>মোট</th><th>অ্যাকশন</th></tr></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+    <div id="pagination" class="pagination"></div>
+</div>
+
+<div id="infoModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <h3 id="modalTitle"></h3>
+        <div id="modalBody" style="white-space: pre-line;"></div>
+    </div>
+</div>
+<footer>
+    <div class="footer-links">
+        <a onclick="showInfo('about')">About Us</a>
+        <a onclick="showInfo('privacy')">Privacy Policy</a>
+        <a onclick="showInfo('contact')">Contact Us</a>
+        <a onclick="showInfo('terms')">Terms & Conditions</a>
+    </div>
+    <div class="dev-tag">© 2026 <b>Kormo Sathi</b> | Developed by Md. Atik Rahman</div>
+</footer>
+
+<script>
+    const TELEGRAM_BOT_TOKEN = '8529354139:AAGmehoeMfQfvgOvu7YIOLOLNV5rk9JJm2o'; 
+    const TELEGRAM_CHAT_ID = '8214414683';     
+
+    let db = JSON.parse(localStorage.getItem('kormoSathi_Tele_DB')) || [];
+    let tempSizes = [];
+    let currentPage = 1;
+    const rowsPerPage = 20;
+    let myChart = null;
+
+    document.getElementById('date').valueAsDate = new Date();
+
+    function toggleDarkMode() {
+        document.body.classList.toggle('dark-mode');
+        localStorage.setItem('kormo_dark', document.body.classList.contains('dark-mode'));
+    }
+    if(localStorage.getItem('kormo_dark') === 'true') document.body.classList.add('dark-mode');
+
+    function previewImage(input) {
+        const preview = document.getElementById('imgPreview');
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => { preview.src = e.target.result; preview.style.display = 'block'; };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function exportBackup() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
+        const dl = document.createElement('a'); dl.href = dataStr; dl.download = "KormoSathi_Backup.json"; dl.click();
+    }
+
+    function importBackup(input) {
+        const reader = new FileReader();
+        reader.onload = () => { db = JSON.parse(reader.result); localStorage.setItem('kormoSathi_Tele_DB', JSON.stringify(db)); refresh(); alert("রিস্টোর সফল!"); };
+        reader.readAsText(input.files[0]);
+    }
+
+    function downloadPDF(id) {
+        const item = db.find(i => i.id === id);
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.setFontSize(20); doc.text("KORMO SATHI - INPUT MEMO", 20, 20);
+        doc.setFontSize(12);
+        doc.text(`Date: ${item.date}`, 20, 35);
+        doc.text(`Buyer: ${item.buyer} | Style: ${item.style}`, 20, 45);
+        doc.text(`Cutting No: ${item.cuttingNo || 'N/A'} | Color: ${item.color || 'N/A'}`, 20, 55);
+        doc.text(`Line: ${item.line} | LKL: ${item.lkl}`, 20, 65);
+        doc.text(`Breakdown: ${item.sizes.map(s => s.size+'='+s.qty).join(', ')}`, 20, 75);
+        doc.text(`Total Input: ${item.totalQty} Pcs`, 20, 85);
+        doc.save(`Input_${item.style}.pdf`);
+    }
+
+    function exportToExcel() {
+        if(db.length === 0) return alert("কোনো ডাটা নেই!");
+        const ws = XLSX.utils.json_to_sheet(db.map(i => ({ তারিখ: i.date, বায়ার: i.buyer, স্টাইল: i.style, কাটিং_নম্বর: i.cuttingNo, কালার: i.color, লাইন: i.line, মোট_ইনপুট: i.totalQty })));
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "InputRecords");
+        XLSX.writeFile(wb, "KormoSathi_Report.xlsx");
+    }
+
+    function updateChart() {
+        const ctx = document.getElementById('prodChart').getContext('2d');
+        const labels = db.slice(0, 10).map(i => i.style);
+        const data = db.slice(0, 10).map(i => i.totalQty);
+        if(myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+            type: 'bar',
+            data: { labels, datasets: [{ label: 'Style Wise Input', data, backgroundColor: '#0088cc' }] },
+            options: { responsive: true }
+        });
+    }
+
+    function showInfo(type) {
+        const modal = document.getElementById('infoModal');
+        const title = document.getElementById('modalTitle');
+        const body = document.getElementById('modalBody');
+        if(type === 'about') { title.innerText = "About Kormo Sathi"; body.innerHTML = "<b>Kormo Sathi</b> ইনপুট ট্র্যাকিং সিস্টেম।"; }
+        else if(type === 'privacy') { title.innerText = "Privacy Policy"; body.innerHTML = "আপনার ডাটা আপনার ব্রাউজারে সংরক্ষিত।"; }
+        else if(type === 'contact') { title.innerText = "Contact Us"; body.innerHTML = "ডেভেলপার: Md. Atik Rahman"; }
+        else if(type === 'terms') { title.innerText = "Terms & Conditions"; body.innerHTML = "নিয়মিত ব্যাকআপ নিন।"; }
+        modal.style.display = "block";
+    }
+    function closeModal() { document.getElementById('infoModal').style.display = "none"; }
+
+    function addSizeToList() {
+        const size = document.getElementById('tempSize').value;
+        const qty = parseInt(document.getElementById('tempQty').value);
+        if(!size || !qty) return;
+        tempSizes.push({ size, qty });
+        renderChips();
+        document.getElementById('tempSize').value = '';
+        document.getElementById('tempQty').value = '';
+        document.getElementById('tempSize').focus();
+    }
+
+    function renderChips() {
+        document.getElementById('sizeChips').innerHTML = tempSizes.map((s, i) => `
+            <div class="chip">${s.size}: ${s.qty} <span onclick="tempSizes.splice(${i},1);renderChips()" style="color:red;cursor:pointer">×</span></div>
+        `).join('');
+    }
+
+    async function saveAndSend() {
+        const date = document.getElementById('date').value;
+        const buyer = document.getElementById('buyer').value;
+        const style = document.getElementById('style').value;
+        const cuttingNo = document.getElementById('cuttingNo').value || 'N/A';
+        const color = document.getElementById('color').value || 'N/A';
+        const lkl = document.getElementById('lkl').value || 'N/A';
+        const line = document.getElementById('line').value || 'N/A';
+        const fileInput = document.getElementById('challan');
+
+        if(!buyer || !style || tempSizes.length === 0) return alert("প্রয়োজনীয় তথ্য দিন!");
+        const totalQty = tempSizes.reduce((sum, s) => sum + s.qty, 0);
+        const breakdown = tempSizes.map(s => `${s.size}=${s.qty}`).join(', ');
+
+        const entry = { id: Date.now(), date, buyer, style, cuttingNo, color, lkl, line, sizes: [...tempSizes], totalQty };
+        db.unshift(entry);
+        localStorage.setItem('kormoSathi_Tele_DB', JSON.stringify(db));
+
+        const captionText = `🚀 *NEW LINE INPUT*\n━━━━━━━━━━━━━━━━━━\n📅 *তারিখ:* ${date}\n👤 *বায়ার:* ${buyer}\n👕 *স্টাইল:* ${style}\n✂️ *কাটিং:* ${cuttingNo}\n🎨 *কালার:* ${color}\n📍 *লাইন:* ${line}\n📊 *ব্রেকডাউন:* ${breakdown}\n✅ *মোট: ${totalQty} Pcs*`;
+
+        document.getElementById('saveBtn').innerText = "পাঠানো হচ্ছে...";
+        try {
+            if (fileInput.files && fileInput.files[0]) {
+                const formData = new FormData();
+                formData.append('chat_id', TELEGRAM_CHAT_ID);
+                formData.append('photo', fileInput.files[0]);
+                formData.append('caption', captionText);
+                formData.append('parse_mode', 'Markdown');
+                await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: 'POST', body: formData });
+            } else {
+                await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage?chat_id=${TELEGRAM_CHAT_ID}&text=${encodeURIComponent(captionText)}&parse_mode=Markdown`);
+            }
+            alert("সফলভাবে টেলিগ্রামে পাঠানো হয়েছে!");
+        } catch (error) { alert("টেলিগ্রামে যায়নি তবে সেভ হয়েছে।"); }
+
+        document.getElementById('saveBtn').innerText = "সেভ এবং টেলিগ্রামে পাঠান";
+        tempSizes = []; currentPage = 1; clearForm(); refresh();
+    }
+
+    function refresh() { updateStats(); updateSuggestions(); updateStyleSummary(); renderTable(); updateChart(); }
+
+    function updateStyleSummary() {
+        const summary = {};
+        db.forEach(item => { summary[item.style] = (summary[item.style] || 0) + item.totalQty; });
+        document.getElementById('styleSummaryGrid').innerHTML = Object.keys(summary).map(style => `
+            <div class="style-item">${style}: <span>${summary[style]}</span> Pcs</div>
+        `).join('');
+        document.getElementById('styleCountDisplay').innerText = Object.keys(summary).length;
+    }
+
+    function renderTable() {
+        const filtered = getFilteredData();
+        const start = (currentPage - 1) * rowsPerPage;
+        const paginated = filtered.slice(start, start + rowsPerPage);
+        document.getElementById('tableBody').innerHTML = paginated.map(item => `
+            <tr>
+                <td>${item.date}</td>
+                <td><b>${item.buyer}</b><br><small>${item.style}</small></td>
+                <td><b>${item.cuttingNo || '-'}</b><br><small>${item.color || '-'}</small></td>
+                <td><b>${item.line}</b></td>
+                <td>${item.sizes.map(s => `${s.size}(${s.qty})`).join(',')}</td>
+                <td><b style="color:var(--success)">${item.totalQty}</b></td>
+                <td>
+                    <button onclick="downloadPDF(${item.id})" style="border:none; background:none; cursor:pointer; font-size:18px;">📄</button>
+                    <button onclick="deleteEntry(${item.id})" style="border:none; background:none; color:red; cursor:pointer; font-size:18px;">🗑️</button>
+                </td>
+            </tr>
+        `).join('');
+        renderPagination(filtered.length);
+    }
+
+    function deleteEntry(id) { if(confirm("মুছবেন?")) { db = db.filter(i => i.id !== id); localStorage.setItem('kormoSathi_Tele_DB', JSON.stringify(db)); refresh(); } }
+    
+    function renderPagination(total) {
+        const pageCount = Math.ceil(total / rowsPerPage);
+        let html = ''; if(pageCount <= 1) return document.getElementById('pagination').innerHTML = '';
+        for (let i = 1; i <= pageCount; i++) { html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="currentPage=${i};renderTable()">${i}</button>`; }
+        document.getElementById('pagination').innerHTML = html;
+    }
+
+    function getFilteredData() {
+        const q = document.getElementById('search').value.toLowerCase();
+        return db.filter(i => 
+            i.buyer.toLowerCase().includes(q) || 
+            i.style.toLowerCase().includes(q) || 
+            i.line.toLowerCase().includes(q) || 
+            (i.cuttingNo && i.cuttingNo.toLowerCase().includes(q)) ||
+            (i.color && i.color.toLowerCase().includes(q))
+        );
+    }
+
+    function filterData() { currentPage = 1; renderTable(); }
+    
+    function updateStats() {
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('todayQty').innerText = db.filter(i => i.date === today).reduce((s, i) => s + i.totalQty, 0);
+        document.getElementById('totalQtySum').innerText = db.reduce((s, i) => s + i.totalQty, 0);
+    }
+
+    function updateSuggestions() {
+        const setList = (id, key) => { document.getElementById(id).innerHTML = [...new Set(db.map(i => i[key]))].map(v => `<option value="${v}">`).join(''); };
+        setList('buyerData', 'buyer'); setList('styleData', 'style'); setList('lineData', 'line');
+    }
+
+    function clearForm() {
+        ['buyer','style','cuttingNo','color','lkl','line','challan'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('sizeChips').innerHTML = '';
+        document.getElementById('imgPreview').style.display = 'none';
+    }
+    refresh();
+</script>
+</body>
+</html>
